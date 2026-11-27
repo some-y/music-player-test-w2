@@ -1,0 +1,3286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rin's music player ♡</title>
+  <!-- Pixel Fonts from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
+  <!-- jsmediatags for reading ID3 tags and album art -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME TOKENS (Updated live by Customization Studio)
+       ========================================================================== */
+    :root {
+      --accent: #f472b6;
+      --accent-dark: #db2777;
+      --accent-soft: #fce7f3;
+      --shell-bg: #fff5f8;
+      --card-bg: #ffffff;
+      --wallpaper-bg: #ffe4ef;
+      --ink: #592e42;
+      --ink-muted: #9e6b82;
+      --border-color: #592e42;
+      --pattern-opacity: 0.35;
+      --font-pixel: 'Silkscreen', monospace;
+      --window-shadow: 6px 6px 0px var(--border-color);
+      --radius-window: 14px;
+      --radius-card: 10px;
+      --radius-btn: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input[type="text"],
+    textarea {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-pixel);
+      color: var(--ink);
+      background-color: var(--wallpaper-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 14px 20px;
+      position: relative;
+      overflow-x: hidden;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    /* Dynamic Wallpaper Layer */
+    #wallpaper-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: var(--pattern-opacity);
+      transition: opacity 0.3s ease;
+    }
+
+    /* Pattern Classes */
+    .pattern-polka {
+      background-image: radial-gradient(var(--accent) 2.5px, transparent 2.5px),
+        radial-gradient(var(--accent) 2.5px, transparent 2.5px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+
+    .pattern-gingham {
+      background-image: linear-gradient(90deg, var(--accent) 50%, transparent 50%),
+        linear-gradient(var(--accent) 50%, transparent 50%);
+      background-size: 32px 32px;
+      opacity: calc(var(--pattern-opacity) * 0.45) !important;
+    }
+
+    .pattern-hearts {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 16 16'%3E%3Cpath fill='%23f472b6' d='M3 3h2v1h2v1h2V4h2V3h2v3h-1v2h-2v2H9v2H7v-2H5V8H3V6H2V3h1z'/%3E%3C/svg%3E");
+      background-size: 36px 36px;
+    }
+
+    .pattern-grid {
+      background-image: linear-gradient(to right, var(--accent) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--accent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .pattern-stripes {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        var(--accent),
+        var(--accent) 6px,
+        transparent 6px,
+        transparent 18px
+      );
+      opacity: calc(var(--pattern-opacity) * 0.45) !important;
+    }
+
+    .pattern-solid {
+      background-image: radial-gradient(circle at 20% 20%, var(--accent-soft), transparent 60%);
+    }
+
+    /* ==========================================================================
+       MAIN PIXEL WINDOW SHELL
+       ========================================================================== */
+    .player-window {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 470px;
+      background-color: var(--shell-bg);
+      border: 3px solid var(--border-color);
+      border-radius: var(--radius-window);
+      box-shadow: var(--window-shadow);
+      transition: all 0.3s ease;
+    }
+
+    .player-window.compact-mode .scene-wrapper {
+      display: none;
+    }
+
+    .player-window.glow-border {
+      box-shadow: 0 0 0 3px var(--accent-soft), 0 10px 28px var(--accent);
+    }
+
+    /* Top Center Charm (Bow, Crown, Cat Ears, Strawberry, Halo) */
+    #top-charm {
+      position: absolute;
+      top: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 0 var(--border-color));
+      transition: transform 0.25s ease;
+    }
+
+    /* Corner Ornaments */
+    .corner-ornament {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      z-index: 25;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: var(--accent);
+      text-shadow: 1px 1px 0 var(--border-color), -1px -1px 0 var(--border-color),
+        1px -1px 0 var(--border-color), -1px 1px 0 var(--border-color);
+    }
+    .corner-tl { top: -11px; left: -11px; }
+    .corner-tr { top: -11px; right: -11px; }
+    .corner-bl { bottom: -11px; left: -11px; }
+    .corner-br { bottom: -11px; right: -11px; }
+
+    /* ==========================================================================
+       WINDOW TITLEBAR
+       ========================================================================== */
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background-color: var(--accent);
+      color: #ffffff;
+      border-bottom: 3px solid var(--border-color);
+      border-radius: 10px 10px 0 0;
+    }
+
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .titlebar-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      text-shadow: 1px 1px 0 var(--border-color);
+    }
+
+    #window-title-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 1.5px 1.5px 0 var(--border-color);
+    }
+
+    .titlebar-buttons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .win-btn {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      background-color: var(--shell-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 var(--border-color);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+      padding: 0;
+    }
+
+    .win-btn:hover {
+      background-color: var(--accent-soft);
+      transform: translate(-1px, -1px);
+    }
+
+    .win-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 0 0 0 var(--border-color);
+    }
+
+    .win-btn.active {
+      background-color: var(--accent-dark);
+      color: #fff;
+    }
+
+    /* ==========================================================================
+       WINDOW BODY & INTERACTIVE PIXEL ROOM SCENE
+       ========================================================================== */
+    .window-body {
+      padding: 12px;
+      position: relative;
+    }
+
+    .scene-wrapper {
+      position: relative;
+      width: 100%;
+      height: 215px;
+      border: 3px solid var(--border-color);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: #231942;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+    }
+
+    #room-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      cursor: pointer;
+    }
+
+    /* Quick Scene / Status Pill Overlay */
+    .scene-badge-row {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .scene-pill {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--ink);
+      border: 2px solid var(--border-color);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 10px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0 var(--border-color);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .scene-pill:hover {
+      background: var(--accent-soft);
+    }
+
+    /* ==========================================================================
+       NOW PLAYING CARD & CONTROLS
+       ========================================================================== */
+    .now-playing-card {
+      background-color: var(--card-bg);
+      border: 3px solid var(--border-color);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      box-shadow: 3px 3px 0 var(--border-color);
+    }
+
+    .np-top-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .np-track-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 12px;
+    }
+
+    .album-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      border: 2.5px solid var(--border-color);
+      background: var(--accent-soft);
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 2px 2px 0 var(--border-color);
+      position: relative;
+    }
+
+    .album-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .album-thumb-placeholder {
+      font-size: 24px;
+      color: var(--accent-dark);
+    }
+
+    .track-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .track-artist {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .like-btn {
+      width: 34px;
+      height: 34px;
+      border: 2px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--shell-bg);
+      color: var(--ink-muted);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 2px 2px 0 var(--border-color);
+      transition: transform 0.1s ease;
+    }
+
+    .like-btn.liked {
+      background: var(--accent-soft);
+      color: #e11d48;
+    }
+
+    .like-btn:active {
+      transform: translate(1px, 1px);
+    }
+
+    /* ==========================================================================
+       CUSTOMIZABLE PROGRESS / SEEK BAR
+       ========================================================================== */
+    .seek-section {
+      margin-bottom: 12px;
+    }
+
+    .seek-container {
+      position: relative;
+      width: 100%;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* Mode 1: Star Bar (Default) */
+    .seek-track-star {
+      width: 100%;
+      height: 10px;
+      background: var(--shell-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 999px;
+      position: relative;
+      overflow: visible;
+    }
+
+    .seek-fill-star {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .seek-thumb-star {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(-50%, -50%);
+      font-size: 17px;
+      color: #fbbf24;
+      text-shadow: 1.5px 1.5px 0 var(--border-color), -1px -1px 0 var(--border-color),
+        1px -1px 0 var(--border-color), -1px 1px 0 var(--border-color);
+      pointer-events: none;
+      line-height: 1;
+    }
+
+    /* Mode 2: Heart Meter */
+    .seek-hearts-wrap {
+      display: none;
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px;
+    }
+
+    .seek-heart-item {
+      font-size: 15px;
+      color: var(--shell-bg);
+      text-shadow: 1px 1px 0 var(--border-color), -1px -1px 0 var(--border-color);
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .seek-heart-item.filled {
+      color: var(--accent);
+      transform: scale(1.1);
+    }
+
+    /* Mode 3: Classic Pixel Bar */
+    .seek-pixel-wrap {
+      display: none;
+      width: 100%;
+      height: 14px;
+      border: 2.5px solid var(--border-color);
+      background: var(--shell-bg);
+      padding: 2px;
+    }
+
+    .seek-pixel-fill {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--accent) 0px,
+        var(--accent) 6px,
+        var(--accent-dark) 6px,
+        var(--accent-dark) 8px
+      );
+    }
+
+    /* Mode 4: Live Waveform Canvas */
+    #waveform-canvas {
+      display: none;
+      width: 100%;
+      height: 28px;
+      border-radius: 6px;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    /* ==========================================================================
+       TRANSPORT & SECONDARY CONTROLS
+       ========================================================================== */
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .ctrl-btn {
+      border: 2.5px solid var(--border-color);
+      border-radius: var(--radius-btn);
+      background: var(--shell-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 12px;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--border-color);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--accent-soft);
+      transform: translate(-1px, -1px);
+    }
+
+    .ctrl-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--border-color);
+    }
+
+    .ctrl-btn.primary {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 10px 20px;
+      font-size: 15px;
+      text-shadow: 1px 1px 0 var(--border-color);
+    }
+
+    .ctrl-btn.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .ctrl-btn.small {
+      padding: 6px 8px;
+      font-size: 11px;
+      box-shadow: 2px 2px 0 var(--border-color);
+    }
+
+    .ctrl-btn.toggled {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .bottom-utility-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 2px dashed var(--accent-soft);
+    }
+
+    .volume-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      max-width: 150px;
+    }
+
+    input[type="range"].pixel-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: var(--shell-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].pixel-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: var(--accent);
+      border: 2px solid var(--border-color);
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       SLIDE-OVER DRAWER (Library, Queue, Playlists, Customize Studio, Settings)
+       ========================================================================== */
+    .drawer-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--shell-bg);
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      border-radius: 0 0 11px 11px;
+      overflow: hidden;
+    }
+
+    .drawer-overlay.open {
+      display: flex;
+    }
+
+    .drawer-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 8px 10px;
+      background: var(--accent-soft);
+      border-bottom: 2.5px solid var(--border-color);
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: fit-content;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--card-bg);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 1.5px 1.5px 0 var(--border-color);
+      text-align: center;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      text-shadow: 1px 1px 0 var(--border-color);
+    }
+
+    .drawer-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .drawer-content::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .drawer-content::-webkit-scrollbar-thumb {
+      background: var(--accent);
+      border: 2px solid var(--border-color);
+      border-radius: 4px;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    /* Track List Items */
+    .track-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--card-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .track-item:hover {
+      background: var(--accent-soft);
+    }
+
+    .track-item.playing {
+      border-color: var(--accent-dark);
+      background: var(--accent-soft);
+      box-shadow: 2px 2px 0 var(--border-color);
+    }
+
+    .track-item-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-item-name {
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-item-sub {
+      font-size: 9px;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       CUSTOMIZATION STUDIO UI ELEMENTS
+       ========================================================================== */
+    .studio-section {
+      background: var(--card-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 2px 2px 0 var(--border-color);
+    }
+
+    .studio-heading {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px dashed var(--accent-soft);
+      padding-bottom: 4px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .preset-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 2px solid var(--border-color);
+      border-radius: 7px;
+      background: var(--shell-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .preset-chip:hover {
+      background: var(--accent-soft);
+    }
+
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .color-picker-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 9px;
+    }
+
+    .color-picker-box input[type="color"] {
+      width: 100%;
+      height: 28px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .opt-chip {
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 10px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--shell-bg);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .opt-chip.selected {
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .studio-field {
+      margin-bottom: 8px;
+    }
+
+    .studio-label {
+      display: block;
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .pixel-input {
+      width: 100%;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--shell-bg);
+      color: var(--ink);
+      outline: none;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      padding: 4px 0;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Dropzone highlight */
+    .player-window.drag-over {
+      outline: 4px dashed var(--accent-dark);
+      outline-offset: 4px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Dynamic Background Pattern Layer -->
+  <div id="wallpaper-layer" class="pattern-polka"></div>
+
+  <!-- Main Pixel Player Window -->
+  <main class="player-window" id="player-window">
+    <!-- Top Center Charm (Bow / Crown / Cat Ears / Strawberry / Halo) -->
+    <div id="top-charm"></div>
+
+    <!-- Corner Ornaments -->
+    <div class="corner-ornament corner-tl" id="corner-tl">♥</div>
+    <div class="corner-ornament corner-tr" id="corner-tr">♥</div>
+    <div class="corner-ornament corner-bl" id="corner-bl">♥</div>
+    <div class="corner-ornament corner-br" id="corner-br">♥</div>
+
+    <!-- Window Titlebar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <span class="titlebar-icon" id="titlebar-icon">♪</span>
+        <span id="window-title-text">rin's music player ♡</span>
+      </div>
+      <div class="titlebar-buttons">
+        <button class="win-btn" id="btn-quick-customize" title="Customize Studio ✨">✦</button>
+        <button class="win-btn" id="btn-drawer-toggle" title="Library & Settings ☰">☰</button>
+        <button class="win-btn" id="btn-compact" title="Compact Mini Mode">_</button>
+        <button class="win-btn" id="btn-fullscreen" title="Fullscreen">□</button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="window-body">
+      <!-- Interactive Pixel Room Scene -->
+      <div class="scene-wrapper" id="scene-wrapper">
+        <canvas id="room-canvas"></canvas>
+        <div class="scene-badge-row">
+          <button class="scene-pill" id="btn-add-music-pill" title="Add audio files">＋ add music</button>
+          <button class="scene-pill" id="btn-scene-cycle" title="Quick cycle room mood">🌙 room mood</button>
+        </div>
+      </div>
+
+      <!-- Now Playing Card -->
+      <section class="now-playing-card">
+        <div class="np-top-label">
+          <span id="status-label">♡ ready to spin...</span>
+          <span id="sleep-badge" style="display:none;">☾ sleep on</span>
+        </div>
+
+        <div class="np-track-row">
+          <div class="album-thumb" id="album-thumb">
+            <span class="album-thumb-placeholder">♫</span>
+          </div>
+          <div class="track-meta">
+            <div class="track-title" id="track-title">No track loaded</div>
+            <div class="track-artist" id="track-artist">Drop MP3/WAV/FLAC or tap + add music</div>
+          </div>
+          <button class="like-btn" id="btn-like" title="Favorite track">♡</button>
+        </div>
+
+        <!-- Customizable Seekbar -->
+        <div class="seek-section">
+          <div class="seek-container" id="seek-container">
+            <!-- 1. Star Bar -->
+            <div class="seek-track-star" id="seek-star-mode">
+              <div class="seek-fill-star" id="seek-star-fill"></div>
+              <div class="seek-thumb-star" id="seek-star-thumb">★</div>
+            </div>
+            <!-- 2. Heart Meter -->
+            <div class="seek-hearts-wrap" id="seek-hearts-mode"></div>
+            <!-- 3. Classic Pixel Bar -->
+            <div class="seek-pixel-wrap" id="seek-pixel-mode">
+              <div class="seek-pixel-fill" id="seek-pixel-fill"></div>
+            </div>
+            <!-- 4. Live Waveform -->
+            <canvas id="waveform-canvas"></canvas>
+          </div>
+          <div class="time-row">
+            <span id="time-current">0:00</span>
+            <span id="time-total">0:00</span>
+          </div>
+        </div>
+
+        <!-- Main Transport Controls -->
+        <div class="transport-row">
+          <button class="ctrl-btn small" id="btn-shuffle" title="Shuffle (S)">⇄</button>
+          <button class="ctrl-btn" id="btn-prev" title="Previous (P)">|◀</button>
+          <button class="ctrl-btn primary" id="btn-play" title="Play / Pause (Space)">▶</button>
+          <button class="ctrl-btn" id="btn-next" title="Next (N)">▶|</button>
+          <button class="ctrl-btn small" id="btn-repeat" title="Repeat Mode (R)">↻</button>
+        </div>
+
+        <!-- Bottom Utility Bar -->
+        <div class="bottom-utility-row">
+          <div class="volume-group">
+            <button class="ctrl-btn small" id="btn-mute" title="Mute">🔊</button>
+            <input type="range" class="pixel-slider" id="volume-slider" min="0" max="1" step="0.01" value="0.85" />
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="ctrl-btn small" id="btn-sleep-quick" title="Sleep Timer">☾</button>
+            <button class="ctrl-btn small" id="btn-open-studio" title="Customize Appearance">🎨 studio</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           SLIDE-OVER DRAWER (Library, Queue, Playlists, Customize Studio, Audio)
+           ====================================================================== -->
+      <div class="drawer-overlay" id="drawer-overlay">
+        <div class="drawer-tabs">
+          <button class="tab-btn active" data-tab="library">Library</button>
+          <button class="tab-btn" data-tab="queue">Queue</button>
+          <button class="tab-btn" data-tab="playlists">Lists</button>
+          <button class="tab-btn" data-tab="studio">✨ Studio</button>
+          <button class="tab-btn" data-tab="audio">⚙ Audio</button>
+          <button class="tab-btn" id="btn-close-drawer" style="flex:0; background:var(--accent-dark); color:#fff;">✕</button>
+        </div>
+
+        <div class="drawer-content">
+          <!-- TAB 1: LIBRARY -->
+          <div class="tab-pane active" id="pane-library">
+            <div style="display:flex; gap:6px; margin-bottom:8px;">
+              <button class="ctrl-btn small" id="btn-import-files" style="flex:1;">＋ Add Songs</button>
+              <button class="ctrl-btn small" id="btn-play-all">▶ All</button>
+              <button class="ctrl-btn small" id="btn-shuffle-all">⇄ Mix</button>
+            </div>
+            <input type="text" class="pixel-input" id="search-input" placeholder="Search tracks or artists..." style="margin-bottom:8px;" />
+            <div id="library-list"></div>
+          </div>
+
+          <!-- TAB 2: QUEUE -->
+          <div class="tab-pane" id="pane-queue">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:11px; font-weight:700;">Up Next</span>
+              <button class="ctrl-btn small" id="btn-clear-queue">Clear Queue</button>
+            </div>
+            <div id="queue-list"></div>
+          </div>
+
+          <!-- TAB 3: PLAYLISTS & LIKED -->
+          <div class="tab-pane" id="pane-playlists">
+            <div class="studio-section">
+              <div class="studio-heading"><span>♥ Liked Songs</span><span id="liked-count">0</span></div>
+              <button class="ctrl-btn small" id="btn-play-liked" style="width:100%;">▶ Play Liked Songs</button>
+            </div>
+            <div class="studio-section">
+              <div class="studio-heading"><span>Create Playlist</span></div>
+              <div style="display:flex; gap:5px;">
+                <input type="text" class="pixel-input" id="new-playlist-name" placeholder="e.g. Late Night Study..." />
+                <button class="ctrl-btn small" id="btn-create-playlist">＋</button>
+              </div>
+            </div>
+            <div id="playlists-container"></div>
+          </div>
+
+          <!-- TAB 4: CUSTOMIZATION STUDIO -->
+          <div class="tab-pane" id="pane-studio">
+            <!-- Quick Actions -->
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+              <button class="ctrl-btn small" id="btn-randomize-theme" style="flex:1; background:var(--accent); color:#fff;">✨ Randomize Aesthetic</button>
+              <button class="ctrl-btn small" id="btn-reset-theme">↺ Default</button>
+            </div>
+
+            <!-- 1. Theme & Palette Studio -->
+            <div class="studio-section">
+              <div class="studio-heading"><span>1. Theme & Palette Studio</span></div>
+              <div class="preset-grid" id="theme-presets-grid"></div>
+
+              <div class="color-row">
+                <label class="color-picker-box">
+                  <input type="color" id="col-accent" />
+                  <span>Accent</span>
+                </label>
+                <label class="color-picker-box">
+                  <input type="color" id="col-shell" />
+                  <span>Shell</span>
+                </label>
+                <label class="color-picker-box">
+                  <input type="color" id="col-card" />
+                  <span>Card</span>
+                </label>
+                <label class="color-picker-box">
+                  <input type="color" id="col-wallpaper" />
+                  <span>BG</span>
+                </label>
+                <label class="color-picker-box">
+                  <input type="color" id="col-ink" />
+                  <span>Ink</span>
+                </label>
+              </div>
+
+              <div class="toggle-row" style="margin-top:8px;">
+                <span>Match Accent to Album Art</span>
+                <input type="checkbox" id="chk-match-art" />
+              </div>
+
+              <div class="studio-field" style="margin-top:6px;">
+                <span class="studio-label">Wallpaper Pattern</span>
+                <div class="chip-group" id="pattern-chips"></div>
+              </div>
+              <div class="studio-field" style="margin-bottom:0;">
+                <span class="studio-label">Pattern Opacity</span>
+                <input type="range" class="pixel-slider" id="rng-pattern-opacity" min="0" max="1" step="0.05" />
+              </div>
+            </div>
+
+            <!-- 2. Pixel Scene Customizer -->
+            <div class="studio-section">
+              <div class="studio-heading"><span>2. Pixel Room Decor</span></div>
+
+              <div class="studio-field">
+                <span class="studio-label">Window View / Weather</span>
+                <div class="chip-group" id="weather-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Vase / Plant</span>
+                <div class="chip-group" id="plant-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Top Garland / Lights</span>
+                <div class="chip-group" id="garland-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Desk Companion</span>
+                <div class="chip-group" id="pet-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Vinyl Record Style</span>
+                <div class="chip-group" id="vinyl-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Turntable Body</span>
+                <div class="chip-group" id="turntable-chips"></div>
+              </div>
+
+              <div class="studio-field" style="margin-bottom:0;">
+                <span class="studio-label">Floating Particles</span>
+                <div class="chip-group" id="particle-chips"></div>
+              </div>
+            </div>
+
+            <!-- 3. Window & Frame Ornaments -->
+            <div class="studio-section">
+              <div class="studio-heading"><span>3. Window & Frame Ornaments</span></div>
+
+              <div class="studio-field">
+                <span class="studio-label">Top Center Charm</span>
+                <div class="chip-group" id="charm-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Corner Ornaments</span>
+                <div class="chip-group" id="corner-chips"></div>
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Custom Window Title</span>
+                <input type="text" class="pixel-input" id="inp-window-title" maxlength="32" />
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Pixel Font</span>
+                <div class="chip-group" id="font-chips"></div>
+              </div>
+
+              <div class="studio-field" style="margin-bottom:0;">
+                <span class="studio-label">Frame Shadow Style</span>
+                <div class="chip-group" id="border-chips"></div>
+              </div>
+            </div>
+
+            <!-- 4. Player Controls & Visualizer -->
+            <div class="studio-section">
+              <div class="studio-heading"><span>4. Seekbar & Visualizer</span></div>
+
+              <div class="studio-field">
+                <span class="studio-label">Progress Bar Style</span>
+                <div class="chip-group" id="seekbar-chips"></div>
+              </div>
+
+              <div class="studio-field" style="margin-bottom:0;">
+                <span class="studio-label">Room Audio Visualizer</span>
+                <div class="chip-group" id="viz-chips"></div>
+              </div>
+            </div>
+
+            <!-- 5. Preset Import / Export -->
+            <div class="studio-section">
+              <div class="studio-heading"><span>5. Share / Backup Theme Code</span></div>
+              <div style="display:flex; gap:5px; margin-bottom:6px;">
+                <button class="ctrl-btn small" id="btn-export-json" style="flex:1;">📋 Copy Theme JSON</button>
+                <button class="ctrl-btn small" id="btn-import-json" style="flex:1;">📥 Load JSON</button>
+              </div>
+              <textarea class="pixel-input" id="theme-json-box" rows="2" placeholder="Paste theme JSON code here to load..."></textarea>
+            </div>
+          </div>
+
+          <!-- TAB 5: AUDIO & SLEEP SETTINGS -->
+          <div class="tab-pane" id="pane-audio">
+            <div class="studio-section">
+              <div class="studio-heading"><span>Crossfade & Transitions</span></div>
+              <div class="studio-field">
+                <span class="studio-label">Crossfade Duration: <strong id="lbl-crossfade">3s</strong></span>
+                <input type="range" class="pixel-slider" id="rng-crossfade" min="0" max="12" step="1" value="3" />
+              </div>
+              <button class="ctrl-btn small" id="btn-preview-crossfade" style="width:100%;">🎧 Preview Crossfade Now</button>
+            </div>
+
+            <div class="studio-section">
+              <div class="studio-heading"><span>Playback Speed</span></div>
+              <div class="chip-group" id="speed-chips">
+                <button class="opt-chip" data-speed="0.75">0.75x</button>
+                <button class="opt-chip" data-speed="0.9">0.9x</button>
+                <button class="opt-chip selected" data-speed="1">1.0x</button>
+                <button class="opt-chip" data-speed="1.15">1.15x</button>
+                <button class="opt-chip" data-speed="1.25">1.25x</button>
+                <button class="opt-chip" data-speed="1.5">1.5x</button>
+              </div>
+            </div>
+
+            <div class="studio-section">
+              <div class="studio-heading"><span>☾ Sleep Timer</span></div>
+              <div class="chip-group" id="sleep-chips">
+                <button class="opt-chip selected" data-sleep="0">Off</button>
+                <button class="opt-chip" data-sleep="15">15 min</button>
+                <button class="opt-chip" data-sleep="30">30 min</button>
+                <button class="opt-chip" data-sleep="45">45 min</button>
+                <button class="opt-chip" data-sleep="60">60 min</button>
+                <button class="opt-chip" data-sleep="end">End of Song</button>
+              </div>
+              <div id="sleep-status-text" style="font-size:10px; color:var(--ink-muted); margin-top:6px;">Timer inactive</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="file-input" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" multiple style="display:none;" />
+
+  <!-- Toast Feedback -->
+  <div id="toast"></div>
+
+  <script>
+    /* ==========================================================================
+       1. DEFAULT CONFIGURATION & THEME PRESETS
+       ========================================================================== */
+    const THEME_PRESETS = {
+      cupid: {
+        name: "Cupid Pink",
+        accent: "#f472b6",
+        shell: "#fff5f8",
+        card: "#ffffff",
+        wallpaper: "#ffe4ef",
+        ink: "#592e42",
+        pattern: "polka",
+        weather: "night",
+        plant: "tulips",
+        garland: "hearts",
+        pet: "cat",
+        vinyl: "sakura",
+        turntable: "cream",
+        particles: "notes",
+        charm: "bow",
+        corner: "hearts"
+      },
+      matcha: {
+        name: "Matcha Mint",
+        accent: "#52b788",
+        shell: "#f4fbf7",
+        card: "#ffffff",
+        wallpaper: "#d8f3dc",
+        ink: "#264635",
+        pattern: "gingham",
+        weather: "sunny",
+        plant: "cactus",
+        garland: "lights",
+        pet: "mug",
+        vinyl: "mint",
+        turntable: "oak",
+        particles: "sparkles",
+        charm: "strawberry",
+        corner: "sparkles"
+      },
+      blueberry: {
+        name: "Blueberry Milk",
+        accent: "#60a5fa",
+        shell: "#f3f8ff",
+        card: "#ffffff",
+        wallpaper: "#dbeafe",
+        ink: "#283b5c",
+        pattern: "grid",
+        weather: "rainy",
+        plant: "sakura",
+        garland: "stars",
+        pet: "bunny",
+        vinyl: "lavender",
+        turntable: "silver",
+        particles: "bubbles",
+        charm: "halo",
+        corner: "sparkles"
+      },
+      peach: {
+        name: "Peach Soda",
+        accent: "#fb923c",
+        shell: "#fff8f1",
+        card: "#ffffff",
+        wallpaper: "#ffedd5",
+        ink: "#5c341d",
+        pattern: "stripes",
+        weather: "sunset",
+        plant: "sunflowers",
+        garland: "lights",
+        pet: "cat",
+        vinyl: "sakura",
+        turntable: "oak",
+        particles: "sparkles",
+        charm: "bow",
+        corner: "cherries"
+      },
+      lavender: {
+        name: "Lavender Dream",
+        accent: "#a78bfa",
+        shell: "#f8f5ff",
+        card: "#ffffff",
+        wallpaper: "#ede9fe",
+        ink: "#3c2a63",
+        pattern: "hearts",
+        weather: "night",
+        plant: "sakura",
+        garland: "stars",
+        pet: "bunny",
+        vinyl: "lavender",
+        turntable: "cream",
+        particles: "sparkles",
+        charm: "crown",
+        corner: "sparkles"
+      },
+      midnight: {
+        name: "Midnight Berry",
+        accent: "#ec4899",
+        shell: "#24192c",
+        card: "#31223b",
+        wallpaper: "#160e1c",
+        ink: "#fce7f3",
+        pattern: "grid",
+        weather: "night",
+        plant: "tulips",
+        garland: "lights",
+        pet: "cat",
+        vinyl: "black",
+        turntable: "silver",
+        particles: "notes",
+        charm: "catears",
+        corner: "paws"
+      },
+      honey: {
+        name: "Honey Butter",
+        accent: "#eab308",
+        shell: "#fefce8",
+        card: "#ffffff",
+        wallpaper: "#fef08a",
+        ink: "#544113",
+        pattern: "gingham",
+        weather: "sunny",
+        plant: "sunflowers",
+        garland: "stars",
+        pet: "mug",
+        vinyl: "black",
+        turntable: "oak",
+        particles: "sparkles",
+        charm: "crown",
+        corner: "hearts"
+      },
+      choco: {
+        name: "Strawberry Choco",
+        accent: "#f43f5e",
+        shell: "#3e2723",
+        card: "#4e342e",
+        wallpaper: "#2b1b17",
+        ink: "#ffe4e6",
+        pattern: "polka",
+        weather: "sunset",
+        plant: "tulips",
+        garland: "hearts",
+        pet: "bunny",
+        vinyl: "sakura",
+        turntable: "pink",
+        particles: "petals",
+        charm: "strawberry",
+        corner: "cherries"
+      }
+    };
+
+    const DEFAULT_CONFIG = {
+      accent: "#f472b6",
+      shell: "#fff5f8",
+      card: "#ffffff",
+      wallpaper: "#ffe4ef",
+      ink: "#592e42",
+      matchAlbumArt: false,
+      pattern: "polka",
+      patternOpacity: 0.35,
+      weather: "night",
+      plant: "tulips",
+      garland: "hearts",
+      pet: "cat",
+      vinyl: "sakura",
+      turntable: "cream",
+      particles: "notes",
+      charm: "bow",
+      corner: "hearts",
+      windowTitle: "rin's music player ♡",
+      font: "'Silkscreen', monospace",
+      borderStyle: "shadow",
+      seekbarStyle: "star",
+      visualizerMode: "bars",
+      crossfade: 3,
+      volume: 0.85,
+      speed: 1,
+      shuffle: false,
+      repeat: "all" // 'off' | 'all' | 'one'
+    };
+
+    let config = { ...DEFAULT_CONFIG };
+
+    /* ==========================================================================
+       2. APPLICATION STATE & STORAGE
+       ========================================================================== */
+    const state = {
+      tracks: [], // { id, title, artist, album, duration, url, artUrl, accentColor }
+      queue: [], // array of track IDs
+      currentIndex: -1, // index in queue
+      likedIds: new Set(),
+      playlists: [], // { id, name, trackIds: [] }
+      isPlaying: false,
+      sleepTimerId: null,
+      sleepEndTime: null,
+      sleepEndOfSong: false,
+      activeArtImg: null // Image object for Picture Disc vinyl
+    };
+
+    function loadSavedState() {
+      try {
+        const savedCfg = localStorage.getItem("rin_v4_config");
+        if (savedCfg) {
+          config = { ...DEFAULT_CONFIG, ...JSON.parse(savedCfg) };
+        }
+        const savedLikes = localStorage.getItem("rin_v4_likes");
+        if (savedLikes) {
+          state.likedIds = new Set(JSON.parse(savedLikes));
+        }
+        const savedPlaylists = localStorage.getItem("rin_v4_playlists");
+        if (savedPlaylists) {
+          state.playlists = JSON.parse(savedPlaylists);
+        }
+      } catch (e) {
+        console.warn("Could not restore localStorage:", e);
+      }
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem("rin_v4_config", JSON.stringify(config));
+      } catch (e) {}
+    }
+
+    function saveLibraryMeta() {
+      try {
+        localStorage.setItem("rin_v4_likes", JSON.stringify([...state.likedIds]));
+        localStorage.setItem("rin_v4_playlists", JSON.stringify(state.playlists));
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       3. DUAL-DECK WEB AUDIO ENGINE (Crossfade, AnalyserNode, Soft Fade)
+       ========================================================================== */
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+
+    // Two HTMLAudioElements routed through Web Audio API for true crossfades
+    const decks = [
+      { audio: new Audio(), gain: null, source: null },
+      { audio: new Audio(), gain: null, source: null }
+    ];
+    let activeDeckIdx = 0;
+    let crossfadeTimer = null;
+    let isCrossfading = false;
+
+    function initAudioEngine() {
+      if (audioCtx) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      analyser.connect(audioCtx.destination);
+
+      decks.forEach((d) => {
+        d.audio.crossOrigin = "anonymous";
+        d.audio.preload = "auto";
+        d.source = audioCtx.createMediaElementSource(d.audio);
+        d.gain = audioCtx.createGain();
+        d.gain.gain.value = 0;
+        d.source.connect(d.gain);
+        d.gain.connect(analyser);
+      });
+    }
+
+    function getActiveDeck() {
+      return decks[activeDeckIdx];
+    }
+
+    function getInactiveDeck() {
+      return decks[1 - activeDeckIdx];
+    }
+
+    function getCurrentTrack() {
+      if (state.currentIndex < 0 || state.currentIndex >= state.queue.length) return null;
+      const id = state.queue[state.currentIndex];
+      return state.tracks.find((t) => t.id === id) || null;
+    }
+
+    async function playTrackAtQueueIndex(qIndex, useCrossfade = false) {
+      if (qIndex < 0 || qIndex >= state.queue.length) return;
+      initAudioEngine();
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+
+      const trackId = state.queue[qIndex];
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+
+      const fadeSecs = useCrossfade ? Number(config.crossfade) : 0;
+      const outgoing = getActiveDeck();
+      const incoming = fadeSecs > 0 && !outgoing.audio.paused ? getInactiveDeck() : outgoing;
+
+      if (incoming !== outgoing) {
+        activeDeckIdx = 1 - activeDeckIdx;
+      }
+
+      state.currentIndex = qIndex;
+      incoming.audio.src = track.url;
+      incoming.audio.playbackRate = config.speed;
+
+      const now = audioCtx.currentTime;
+      incoming.gain.gain.cancelScheduledValues(now);
+
+      if (fadeSecs > 0 && incoming !== outgoing) {
+        isCrossfading = true;
+        incoming.gain.gain.setValueAtTime(0.001, now);
+        incoming.gain.gain.linearRampToValueAtTime(config.volume, now + fadeSecs);
+
+        outgoing.gain.gain.cancelScheduledValues(now);
+        outgoing.gain.gain.setValueAtTime(outgoing.gain.gain.value, now);
+        outgoing.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSecs);
+
+        clearTimeout(crossfadeTimer);
+        crossfadeTimer = setTimeout(() => {
+          outgoing.audio.pause();
+          outgoing.audio.currentTime = 0;
+          isCrossfading = false;
+        }, fadeSecs * 1000 + 80);
+      } else {
+        // Gentle 60ms click-free fade in
+        outgoing.audio.pause();
+        incoming.gain.gain.setValueAtTime(0.001, now);
+        incoming.gain.gain.linearRampToValueAtTime(config.volume, now + 0.06);
+      }
+
+      try {
+        await incoming.audio.play();
+        state.isPlaying = true;
+      } catch (err) {
+        console.warn("Playback prevented:", err);
+        state.isPlaying = false;
+      }
+
+      updateNowPlayingUI(track);
+      renderLibrary();
+      renderQueue();
+    }
+
+    async function togglePlayPause() {
+      if (!state.tracks.length) {
+        document.getElementById("file-input").click();
+        return;
+      }
+      if (state.currentIndex === -1 && state.queue.length > 0) {
+        await playTrackAtQueueIndex(0, false);
+        return;
+      }
+
+      initAudioEngine();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      const active = getActiveDeck();
+      const now = audioCtx.currentTime;
+
+      if (state.isPlaying) {
+        // Soft fade out on pause
+        active.gain.gain.cancelScheduledValues(now);
+        active.gain.gain.setValueAtTime(active.gain.gain.value, now);
+        active.gain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+        setTimeout(() => {
+          active.audio.pause();
+        }, 85);
+        state.isPlaying = false;
+      } else {
+        active.gain.gain.cancelScheduledValues(now);
+        active.gain.gain.setValueAtTime(0.001, now);
+        active.gain.gain.linearRampToValueAtTime(config.volume, now + 0.08);
+        await active.audio.play();
+        state.isPlaying = true;
+      }
+      updatePlayButtonState();
+    }
+
+    function playNext(autoTriggered = false) {
+      if (!state.queue.length) return;
+
+      if (autoTriggered && state.sleepEndOfSong) {
+        cancelSleepTimer();
+        state.isPlaying = false;
+        getActiveDeck().audio.pause();
+        updatePlayButtonState();
+        showToast("☾ Stopped after song as scheduled");
+        return;
+      }
+
+      if (autoTriggered && config.repeat === "one") {
+        playTrackAtQueueIndex(state.currentIndex, false);
+        return;
+      }
+
+      let nextIdx = state.currentIndex + 1;
+      if (config.shuffle && state.queue.length > 1) {
+        do {
+          nextIdx = Math.floor(Math.random() * state.queue.length);
+        } while (nextIdx === state.currentIndex);
+      } else if (nextIdx >= state.queue.length) {
+        if (config.repeat === "all") {
+          nextIdx = 0;
+        } else {
+          state.isPlaying = false;
+          updatePlayButtonState();
+          return;
+        }
+      }
+
+      playTrackAtQueueIndex(nextIdx, autoTriggered && config.crossfade > 0);
+    }
+
+    function playPrev() {
+      if (!state.queue.length) return;
+      const active = getActiveDeck();
+      if (active.audio.currentTime > 3) {
+        active.audio.currentTime = 0;
+        return;
+      }
+      let prevIdx = state.currentIndex - 1;
+      if (prevIdx < 0) prevIdx = state.queue.length - 1;
+      playTrackAtQueueIndex(prevIdx, false);
+    }
+
+    // Monitor track time for automatic crossfade trigger & seekbar updates
+    setInterval(() => {
+      const active = getActiveDeck();
+      const audio = active.audio;
+
+      // Check Sleep Timer
+      if (state.sleepEndTime && state.isPlaying) {
+        const remaining = state.sleepEndTime - Date.now();
+        if (remaining <= 0) {
+          cancelSleepTimer();
+          state.isPlaying = false;
+          audio.pause();
+          updatePlayButtonState();
+          showToast("☾ Sleep timer finished. Sweet dreams!");
+        } else if (remaining < 10000 && audioCtx) {
+          // Gentle fade out in final 10 seconds
+          const factor = Math.max(0.05, remaining / 10000);
+          active.gain.gain.setValueAtTime(config.volume * factor, audioCtx.currentTime);
+        }
+      }
+
+      if (!audio.duration || isNaN(audio.duration)) return;
+
+      const cur = audio.currentTime;
+      const dur = audio.duration;
+      const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
+
+      document.getElementById("time-current").textContent = formatTime(cur);
+      document.getElementById("time-total").textContent = formatTime(dur);
+      updateSeekbarVisuals(pct);
+
+      // Trigger Crossfade near end of track
+      const cf = Number(config.crossfade);
+      if (state.isPlaying && cf > 0 && !isCrossfading && dur - cur <= cf && dur > cf + 1) {
+        playNext(true);
+      }
+    }, 100);
+
+    decks.forEach((d, idx) => {
+      d.audio.addEventListener("ended", () => {
+        if (idx === activeDeckIdx && !isCrossfading) {
+          playNext(true);
+        }
+      });
+    });
+
+    /* ==========================================================================
+       4. FILE IMPORT & METADATA / ALBUM ART EXTRACTION
+       ========================================================================== */
+    function handleFiles(fileList) {
+      const files = Array.from(fileList).filter((f) => f.type.startsWith("audio/") || /\.(mp3|wav|ogg|flac|m4a)$/i.test(f.name));
+      if (!files.length) {
+        showToast("Please select audio files (MP3, WAV, FLAC, OGG)");
+        return;
+      }
+
+      let addedCount = 0;
+      files.forEach((file) => {
+        const id = "trk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        const url = URL.createObjectURL(file);
+        const cleanName = file.name.replace(/\.[^/.]+$/, "");
+        const trackObj = {
+          id,
+          title: cleanName,
+          artist: "Unknown Artist",
+          url,
+          artUrl: null,
+          accentColor: generatePastelFromString(cleanName)
+        };
+
+        state.tracks.push(trackObj);
+        state.queue.push(id);
+        addedCount++;
+
+        // Read ID3 tags if jsmediatags is loaded
+        if (window.jsmediatags) {
+          window.jsmediatags.read(file, {
+            onSuccess: (tag) => {
+              const tags = tag.tags;
+              if (tags.title) trackObj.title = tags.title;
+              if (tags.artist) trackObj.artist = tags.artist;
+              if (tags.picture) {
+                const { data, format } = tags.picture;
+                let base64 = "";
+                for (let i = 0; i < data.length; i++) {
+                  base64 += String.fromCharCode(data[i]);
+                }
+                trackObj.artUrl = `data:${format};base64,${window.btoa(base64)}`;
+                extractDominantColor(trackObj.artUrl, (hex) => {
+                  trackObj.accentColor = hex;
+                  if (getCurrentTrack()?.id === trackObj.id && config.matchAlbumArt) {
+                    applyAllCustomizations();
+                  }
+                });
+              }
+              if (getCurrentTrack()?.id === trackObj.id) {
+                updateNowPlayingUI(trackObj);
+              }
+              renderLibrary();
+              renderQueue();
+            },
+            onError: () => {}
+          });
+        }
+      });
+
+      renderLibrary();
+      renderQueue();
+      showToast(`♪ Added ${addedCount} track${addedCount > 1 ? "s" : ""}`);
+
+      if (state.currentIndex === -1 && state.queue.length > 0) {
+        playTrackAtQueueIndex(0, false);
+      }
+    }
+
+    function extractDominantColor(imgSrc, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = 16;
+        c.height = 16;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          count++;
+        }
+        r = Math.round(r / count);
+        g = Math.round(g / count);
+        b = Math.round(b / count);
+        const hex = "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+        callback(hex);
+      };
+      img.src = imgSrc;
+    }
+
+    function generatePastelFromString(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const h = Math.abs(hash) % 360;
+      return hslToHex(h, 75, 68);
+    }
+
+    function hslToHex(h, s, l) {
+      l /= 100;
+      const a = (s * Math.min(l, 1 - l)) / 100;
+      const f = (n) => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, "0");
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    /* ==========================================================================
+       5. APPLY CUSTOMIZATIONS TO DOM & CSS VARIABLES
+       ========================================================================== */
+    function applyAllCustomizations() {
+      const root = document.documentElement;
+      const currentTrack = getCurrentTrack();
+
+      let activeAccent = config.accent;
+      if (config.matchAlbumArt && currentTrack && currentTrack.accentColor) {
+        activeAccent = currentTrack.accentColor;
+      }
+
+      root.style.setProperty("--accent", activeAccent);
+      root.style.setProperty("--accent-dark", shadeHex(activeAccent, -22));
+      root.style.setProperty("--accent-soft", mixWithWhite(activeAccent, 0.82));
+      root.style.setProperty("--shell-bg", config.shell);
+      root.style.setProperty("--card-bg", config.card);
+      root.style.setProperty("--wallpaper-bg", config.wallpaper);
+      root.style.setProperty("--ink", config.ink);
+      root.style.setProperty("--ink-muted", adjustAlpha(config.ink, 0.68));
+      root.style.setProperty("--border-color", isDarkColor(config.shell) ? "#f9a8d4" : config.ink);
+      root.style.setProperty("--pattern-opacity", config.patternOpacity);
+      root.style.setProperty("--font-pixel", config.font);
+
+      // Wallpaper pattern
+      const wp = document.getElementById("wallpaper-layer");
+      wp.className = "pattern-" + config.pattern;
+
+      // Window frame shadow vs glow
+      const win = document.getElementById("player-window");
+      win.classList.toggle("glow-border", config.borderStyle === "glow");
+
+      // Titlebar text
+      document.getElementById("window-title-text").textContent = config.windowTitle || "rin's music player ♡";
+      document.title = config.windowTitle || "rin's music player ♡";
+
+      // Top Charm SVG
+      renderTopCharm(config.charm, activeAccent);
+
+      // Corner Ornaments
+      const cornerMap = {
+        hearts: "♥",
+        sparkles: "✦",
+        cherries: "🍒",
+        paws: "🐾",
+        none: ""
+      };
+      const cChar = cornerMap[config.corner] ?? "♥";
+      ["corner-tl", "corner-tr", "corner-bl", "corner-br"].forEach((id) => {
+        document.getElementById(id).textContent = cChar;
+      });
+
+      // Seekbar Style Visibility
+      document.getElementById("seek-star-mode").style.display = config.seekbarStyle === "star" ? "block" : "none";
+      document.getElementById("seek-hearts-mode").style.display = config.seekbarStyle === "hearts" ? "flex" : "none";
+      document.getElementById("seek-pixel-mode").style.display = config.seekbarStyle === "pixel" ? "block" : "none";
+      document.getElementById("waveform-canvas").style.display = config.seekbarStyle === "waveform" ? "block" : "none";
+
+      // Sync Studio Inputs
+      syncStudioControls();
+      saveConfig();
+    }
+
+    function renderTopCharm(type, accent) {
+      const container = document.getElementById("top-charm");
+      if (type === "none") {
+        container.innerHTML = "";
+        return;
+      }
+      const svgs = {
+        bow: `<svg width="68" height="34" viewBox="0 0 34 17" shape-rendering="crispEdges">
+          <path d="M4 3h5v2h3v2h2v3h-2v2H9v2H4v-2H2V5h2V3zm21 0h5v2h2v7h-2v2h-5v-2h-3v-2h-2V7h2V5h3V3z" fill="${accent}"/>
+          <rect x="14" y="6" width="6" height="5" fill="#ffffff"/>
+          <rect x="15" y="7" width="4" height="3" fill="${accent}"/>
+        </svg>`,
+        crown: `<svg width="56" height="32" viewBox="0 0 28 16" shape-rendering="crispEdges">
+          <path d="M3 13V4h2v2h2v2h3V5h2V2h4v3h2v3h3V6h2V4h2v9H3z" fill="#fbbf24"/>
+          <rect x="5" y="13" width="18" height="2" fill="#f59e0b"/>
+          <rect x="13" y="5" width="2" height="2" fill="#f43f5e"/>
+        </svg>`,
+        catears: `<svg width="84" height="32" viewBox="0 0 42 16" shape-rendering="crispEdges">
+          <path d="M3 15V5h2V3h2V1h3v2h2v3h2v9H3zm25 0V6h2V3h2V1h3v2h2v2h2v10H28z" fill="${config.shell}"/>
+          <path d="M6 14V6h2V4h2v3h2v7H6zm24 0V7h2V4h2v2h2v8h-6z" fill="${accent}"/>
+        </svg>`,
+        strawberry: `<svg width="44" height="34" viewBox="0 0 22 17" shape-rendering="crispEdges">
+          <path d="M6 2h10v2H6V2zm2-2h6v2H8V0z" fill="#4ade80"/>
+          <path d="M5 4h12v5h-2v4h-2v2H9v-2H7V9H5V4z" fill="#f43f5e"/>
+          <rect x="8" y="6" width="1" height="1" fill="#fef08a"/>
+          <rect x="13" y="6" width="1" height="1" fill="#fef08a"/>
+          <rect x="10" y="9" width="1" height="1" fill="#fef08a"/>
+        </svg>`,
+        halo: `<svg width="64" height="28" viewBox="0 0 32 14" shape-rendering="crispEdges">
+          <path d="M8 4h16v2h2v4h-2v2H8v-2H6V6h2V4zm2 2v4h12V6H10z" fill="#fde047"/>
+        </svg>`
+      };
+      container.innerHTML = svgs[type] || "";
+    }
+
+    function shadeHex(hex, percent) {
+      const num = parseInt(hex.replace("#", ""), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = Math.min(255, Math.max(0, (num >> 16) + amt));
+      const G = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
+      const B = Math.min(255, Math.max(0, (num & 0x0000ff) + amt));
+      return "#" + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+    }
+
+    function mixWithWhite(hex, ratio) {
+      const num = parseInt(hex.replace("#", ""), 16);
+      const r = Math.round(((num >> 16) & 255) * (1 - ratio) + 255 * ratio);
+      const g = Math.round(((num >> 8) & 255) * (1 - ratio) + 255 * ratio);
+      const b = Math.round((num & 255) * (1 - ratio) + 255 * ratio);
+      return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+    }
+
+    function adjustAlpha(hex, alpha) {
+      const num = parseInt(hex.replace("#", ""), 16);
+      return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+    }
+
+    function isDarkColor(hex) {
+      const num = parseInt(hex.replace("#", ""), 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+    }
+
+    /* ==========================================================================
+       6. INTERACTIVE PIXEL ROOM SCENE ENGINE (HTML5 Canvas)
+       ========================================================================== */
+    const roomCanvas = document.getElementById("room-canvas");
+    const rCtx = roomCanvas.getContext("2d");
+
+    // Particle pool & raindrops
+    const floatingParticles = [];
+    const raindrops = Array.from({ length: 28 }, () => ({
+      x: Math.random() * 140,
+      y: Math.random() * 110,
+      speed: 1.8 + Math.random() * 1.5
+    }));
+
+    let animTime = 0;
+    let vinylAngle = 0;
+    let tonearmAngle = 0; // 0 = resting, 0.36 = on record
+
+    function resizeRoomCanvas() {
+      const rect = roomCanvas.parentElement.getBoundingClientRect();
+      roomCanvas.width = Math.max(300, Math.floor(rect.width));
+      roomCanvas.height = Math.max(180, Math.floor(rect.height));
+    }
+
+    function spawnRoomParticle(w, h) {
+      if (config.particles === "off") return;
+      if (floatingParticles.length > 18) return;
+      floatingParticles.push({
+        x: w * 0.48 + (Math.random() - 0.5) * 70,
+        y: h * 0.62,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: -0.5 - Math.random() * 0.6,
+        life: 1,
+        kind: Math.random() > 0.5 ? 0 : 1
+      });
+    }
+
+    function drawRoomScene() {
+      animTime += 0.04;
+      const W = roomCanvas.width;
+      const H = roomCanvas.height;
+      rCtx.clearRect(0, 0, W, H);
+
+      // 1. Cozy Bedroom Wall Background
+      const wallGrad = rCtx.createLinearGradient(0, 0, 0, H);
+      wallGrad.addColorStop(0, mixWithWhite(config.accent, 0.72));
+      wallGrad.addColorStop(1, mixWithWhite(config.accent, 0.52));
+      rCtx.fillStyle = wallGrad;
+      rCtx.fillRect(0, 0, W, H);
+
+      // Subtle vertical wallpaper stripes
+      rCtx.fillStyle = "rgba(255,255,255,0.22)";
+      for (let x = 0; x < W; x += 24) {
+        rCtx.fillRect(x, 0, 8, H);
+      }
+
+      // 2. Bedroom Window (Left Side)
+      const winX = 24;
+      const winY = 26;
+      const winW = Math.min(138, W * 0.34);
+      const winH = 112;
+
+      drawWindowSky(winX, winY, winW, winH);
+
+      // Window Frame & Crossbars
+      rCtx.strokeStyle = "#ffffff";
+      rCtx.lineWidth = 5;
+      rCtx.strokeRect(winX, winY, winW, winH);
+      rCtx.strokeStyle = "#592e42";
+      rCtx.lineWidth = 2;
+      rCtx.strokeRect(winX - 2, winY - 2, winW + 4, winH + 4);
+
+      // Cross panes
+      rCtx.fillStyle = "#ffffff";
+      rCtx.fillRect(winX + winW / 2 - 2, winY, 4, winH);
+      rCtx.fillRect(winX, winY + winH / 2 - 2, winW, 4);
+
+      // 3. Optional Audio Visualizer Behind Turntable
+      if (config.visualizerMode !== "off") {
+        drawSceneVisualizer(W, H);
+      }
+
+      // 4. Wooden / Pastel Desk Surface
+      const deskY = H - 46;
+      rCtx.fillStyle = "#f9d5e5";
+      rCtx.fillRect(0, deskY, W, 46);
+      rCtx.fillStyle = "#592e42";
+      rCtx.fillRect(0, deskY, W, 3);
+      rCtx.fillStyle = "rgba(255,255,255,0.4)";
+      rCtx.fillRect(0, deskY + 3, W, 5);
+
+      // 5. Top Garland / Fairy Lights
+      drawTopGarland(W);
+
+      // 6. Vase / Plant on Left of Desk
+      drawDeskPlant(winX + winW * 0.42, deskY);
+
+      // 7. Turntable & Spinning Vinyl (Center-Right)
+      const ttW = 148;
+      const ttH = 74;
+      const ttX = W * 0.56 - ttW / 2;
+      const ttY = deskY - ttH + 14;
+      drawTurntable(ttX, ttY, ttW, ttH);
+
+      // 8. Desk Companion (Cat / Mug / Bunny)
+      drawDeskCompanion(ttX + ttW + 14, deskY);
+
+      // 9. Floating Music Particles
+      if (state.isPlaying && Math.random() < 0.08) {
+        spawnRoomParticle(W, H);
+      }
+      updateAndDrawParticles();
+
+      requestAnimationFrame(drawRoomScene);
+    }
+
+    function drawWindowSky(x, y, w, h) {
+      const skyGrad = rCtx.createLinearGradient(x, y, x, y + h);
+      if (config.weather === "night") {
+        skyGrad.addColorStop(0, "#1e1b4b");
+        skyGrad.addColorStop(1, "#4c1d95");
+      } else if (config.weather === "sunset") {
+        skyGrad.addColorStop(0, "#fb7185");
+        skyGrad.addColorStop(0.55, "#fdba74");
+        skyGrad.addColorStop(1, "#fef08a");
+      } else if (config.weather === "sunny") {
+        skyGrad.addColorStop(0, "#38bdf8");
+        skyGrad.addColorStop(1, "#bae6fd");
+      } else {
+        // Rainy
+        skyGrad.addColorStop(0, "#475569");
+        skyGrad.addColorStop(1, "#94a3b8");
+      }
+      rCtx.fillStyle = skyGrad;
+      rCtx.fillRect(x, y, w, h);
+
+      if (config.weather === "night") {
+        // Crescent Moon
+        rCtx.fillStyle = "#fef08a";
+        rCtx.beginPath();
+        rCtx.arc(x + w * 0.72, y + 26, 11, 0, Math.PI * 2);
+        rCtx.fill();
+        rCtx.fillStyle = "#28205c";
+        rCtx.beginPath();
+        rCtx.arc(x + w * 0.72 + 4, y + 23, 9, 0, Math.PI * 2);
+        rCtx.fill();
+
+        // Twinkling Pixel Stars
+        const stars = [
+          [0.22, 0.25], [0.42, 0.18], [0.28, 0.62], [0.55, 0.45], [0.8, 0.68]
+        ];
+        stars.forEach(([sx, sy], i) => {
+          const twinkle = Math.sin(animTime * 2 + i) > 0 ? 3 : 2;
+          rCtx.fillStyle = "#ffffff";
+          rCtx.fillRect(x + w * sx, y + h * sy, twinkle, twinkle);
+        });
+      } else if (config.weather === "sunny" || config.weather === "sunset") {
+        // Fluffy Pixel Clouds
+        const drift = (animTime * 4) % (w + 40);
+        const cx = x + ((drift - 20) % w);
+        rCtx.fillStyle = "rgba(255,255,255,0.85)";
+        rCtx.fillRect(cx, y + 24, 28, 8);
+        rCtx.fillRect(cx + 5, y + 19, 18, 6);
+        rCtx.fillRect(x + w * 0.2, y + 48, 24, 7);
+        rCtx.fillRect(x + w * 0.2 + 4, y + 44, 14, 5);
+      } else if (config.weather === "rainy") {
+        // Animated Raindrops
+        rCtx.fillStyle = "#e0f2fe";
+        raindrops.forEach((drop) => {
+          drop.y += drop.speed;
+          drop.x -= 0.4;
+          if (drop.y > h) {
+            drop.y = 0;
+            drop.x = Math.random() * w;
+          }
+          if (drop.x < 0) drop.x = w;
+          rCtx.fillRect(x + (drop.x % w), y + drop.y, 2, 6);
+        });
+      }
+    }
+
+    function drawTopGarland(W) {
+      if (config.garland === "none") return;
+      // Draped cord
+      rCtx.strokeStyle = "#592e42";
+      rCtx.lineWidth = 2;
+      rCtx.beginPath();
+      rCtx.moveTo(0, 8);
+      rCtx.quadraticCurveTo(W * 0.25, 24, W * 0.5, 10);
+      rCtx.quadraticCurveTo(W * 0.75, 24, W, 8);
+      rCtx.stroke();
+
+      const count = 9;
+      for (let i = 1; i < count; i++) {
+        const t = i / count;
+        const gx = W * t;
+        const gy = 10 + Math.sin(t * Math.PI * 2) * 8;
+        if (config.garland === "hearts") {
+          rCtx.fillStyle = i % 2 === 0 ? config.accent : "#fb7185";
+          rCtx.fillRect(gx - 3, gy, 6, 5);
+          rCtx.fillRect(gx - 1, gy + 5, 2, 2);
+        } else if (config.garland === "stars") {
+          rCtx.fillStyle = "#fde047";
+          rCtx.fillRect(gx - 3, gy, 6, 6);
+          rCtx.fillStyle = "#ffffff";
+          rCtx.fillRect(gx - 1, gy + 2, 2, 2);
+        } else if (config.garland === "lights") {
+          const glow = 0.65 + Math.sin(animTime * 3 + i) * 0.35;
+          rCtx.fillStyle = `rgba(254, 240, 138, ${glow})`;
+          rCtx.beginPath();
+          rCtx.arc(gx, gy + 4, 6, 0, Math.PI * 2);
+          rCtx.fill();
+          rCtx.fillStyle = "#fef9c3";
+          rCtx.fillRect(gx - 2, gy + 2, 4, 4);
+        }
+      }
+    }
+
+    function drawDeskPlant(cx, deskY) {
+      if (config.plant === "none") return;
+      // Cute Pastel Vase / Pot
+      rCtx.fillStyle = "#ffffff";
+      rCtx.fillRect(cx - 12, deskY - 22, 24, 22);
+      rCtx.strokeStyle = "#592e42";
+      rCtx.lineWidth = 2;
+      rCtx.strokeRect(cx - 12, deskY - 22, 24, 22);
+      rCtx.fillStyle = config.accent;
+      rCtx.fillRect(cx - 10, deskY - 14, 20, 4);
+
+      if (config.plant === "tulips") {
+        // Stems & Pink Tulips
+        rCtx.fillStyle = "#4ade80";
+        rCtx.fillRect(cx - 5, deskY - 38, 2, 16);
+        rCtx.fillRect(cx + 4, deskY - 42, 2, 20);
+        rCtx.fillStyle = "#f472b6";
+        rCtx.fillRect(cx - 8, deskY - 45, 8, 8);
+        rCtx.fillStyle = "#fb7185";
+        rCtx.fillRect(cx + 1, deskY - 49, 8, 8);
+      } else if (config.plant === "sunflowers") {
+        rCtx.fillStyle = "#22c55e";
+        rCtx.fillRect(cx - 1, deskY - 42, 3, 20);
+        rCtx.fillStyle = "#facc15";
+        rCtx.fillRect(cx - 8, deskY - 52, 17, 15);
+        rCtx.fillStyle = "#78350f";
+        rCtx.fillRect(cx - 4, deskY - 48, 9, 7);
+      } else if (config.plant === "cactus") {
+        rCtx.fillStyle = "#4ade80";
+        rCtx.fillRect(cx - 6, deskY - 44, 12, 22);
+        rCtx.fillRect(cx - 11, deskY - 36, 5, 8);
+        rCtx.fillRect(cx + 6, deskY - 39, 5, 8);
+        rCtx.fillStyle = "#f43f5e";
+        rCtx.fillRect(cx - 2, deskY - 48, 4, 4);
+      } else if (config.plant === "sakura") {
+        rCtx.fillStyle = "#78350f";
+        rCtx.fillRect(cx - 2, deskY - 42, 3, 20);
+        rCtx.fillRect(cx - 10, deskY - 36, 10, 3);
+        rCtx.fillStyle = "#fbcfe8";
+        rCtx.fillRect(cx - 14, deskY - 44, 12, 9);
+        rCtx.fillRect(cx - 4, deskY - 50, 14, 10);
+      }
+    }
+
+    function drawTurntable(x, y, w, h) {
+      // Turntable Body Colors
+      const bodyMap = {
+        cream: "#fffbeb",
+        oak: "#d97706",
+        pink: "#fbcfe8",
+        silver: "#e2e8f0"
+      };
+      const bodyCol = bodyMap[config.turntable] || "#fffbeb";
+
+      // Main Plinth
+      rCtx.fillStyle = bodyCol;
+      rCtx.fillRect(x, y + 18, w, h - 18);
+      rCtx.strokeStyle = "#592e42";
+      rCtx.lineWidth = 2.5;
+      rCtx.strokeRect(x, y + 18, w, h - 18);
+
+      // Front Wood/Trim Accent
+      rCtx.fillStyle = "rgba(89, 46, 66, 0.14)";
+      rCtx.fillRect(x + 2, y + h - 10, w - 4, 8);
+
+      // Platter Center
+      const cx = x + w * 0.43;
+      const cy = y + 36;
+      const rad = 32;
+
+      if (state.isPlaying) {
+        vinylAngle += 0.045 * config.speed;
+        tonearmAngle += (0.38 - tonearmAngle) * 0.1;
+      } else {
+        tonearmAngle += (0 - tonearmAngle) * 0.1;
+      }
+
+      // Draw Spinning Vinyl Record (elliptical perspective)
+      rCtx.save();
+      rCtx.translate(cx, cy);
+      rCtx.scale(1, 0.56);
+      rCtx.rotate(vinylAngle);
+
+      const vinylColors = {
+        black: ["#1e1b2e", "#334155"],
+        sakura: ["#f472b6", "#fbcfe8"],
+        mint: ["#34d399", "#a7f3d0"],
+        lavender: ["#a78bfa", "#ddd6fe"],
+        picture: [config.accent, "#ffffff"]
+      };
+      const [vMain, vRing] = vinylColors[config.vinyl] || vinylColors.sakura;
+
+      // Outer Disc
+      rCtx.beginPath();
+      rCtx.arc(0, 0, rad, 0, Math.PI * 2);
+      rCtx.fillStyle = vMain;
+      rCtx.fill();
+      rCtx.lineWidth = 2.5;
+      rCtx.strokeStyle = "#592e42";
+      rCtx.stroke();
+
+      // Picture Disc Album Art or Grooves
+      if (config.vinyl === "picture" && state.activeArtImg) {
+        rCtx.save();
+        rCtx.beginPath();
+        rCtx.arc(0, 0, rad - 3, 0, Math.PI * 2);
+        rCtx.clip();
+        rCtx.drawImage(state.activeArtImg, -rad, -rad, rad * 2, rad * 2);
+        rCtx.restore();
+      } else {
+        rCtx.beginPath();
+        rCtx.arc(0, 0, rad * 0.72, 0, Math.PI * 2);
+        rCtx.strokeStyle = vRing;
+        rCtx.lineWidth = 1.5;
+        rCtx.stroke();
+      }
+
+      // Center Label & Spindle
+      rCtx.beginPath();
+      rCtx.arc(0, 0, 10, 0, Math.PI * 2);
+      rCtx.fillStyle = "#ffffff";
+      rCtx.fill();
+      rCtx.beginPath();
+      rCtx.arc(0, 0, 3, 0, Math.PI * 2);
+      rCtx.fillStyle = "#592e42";
+      rCtx.fill();
+
+      rCtx.restore();
+
+      // Tonearm Pivot & Arm
+      const pivX = x + w - 22;
+      const pivY = y + 24;
+      rCtx.fillStyle = "#cbd5e1";
+      rCtx.beginPath();
+      rCtx.arc(pivX, pivY, 7, 0, Math.PI * 2);
+      rCtx.fill();
+      rCtx.strokeStyle = "#592e42";
+      rCtx.stroke();
+
+      rCtx.save();
+      rCtx.translate(pivX, pivY);
+      rCtx.rotate(tonearmAngle);
+      rCtx.strokeStyle = "#592e42";
+      rCtx.lineWidth = 3;
+      rCtx.beginPath();
+      rCtx.moveTo(0, 0);
+      rCtx.lineTo(-10, 28);
+      rCtx.stroke();
+      // Stylus Cartridge
+      rCtx.fillStyle = config.accent;
+      rCtx.fillRect(-14, 25, 7, 6);
+      rCtx.restore();
+    }
+
+    function drawDeskCompanion(x, deskY) {
+      if (config.pet === "none") return;
+      const bob = state.isPlaying ? Math.abs(Math.sin(animTime * 3)) * 3 : 0;
+
+      if (config.pet === "cat") {
+        // Cute Sleeping/Bobbing Pixel Cat
+        const cy = deskY - 22 - bob;
+        rCtx.fillStyle = "#ffffff";
+        rCtx.fillRect(x, cy, 28, 22 + bob);
+        // Ears
+        rCtx.fillRect(x + 2, cy - 5, 6, 5);
+        rCtx.fillRect(x + 20, cy - 5, 6, 5);
+        rCtx.strokeStyle = "#592e42";
+        rCtx.lineWidth = 2;
+        rCtx.strokeRect(x, cy, 28, 22 + bob);
+        // Happy closed eyes & blush
+        rCtx.fillStyle = "#592e42";
+        rCtx.fillRect(x + 6, cy + 9, 4, 2);
+        rCtx.fillRect(x + 18, cy + 9, 4, 2);
+        rCtx.fillStyle = "#f472b6";
+        rCtx.fillRect(x + 4, cy + 12, 4, 2);
+        rCtx.fillRect(x + 20, cy + 12, 4, 2);
+      } else if (config.pet === "mug") {
+        // Steaming Matcha/Coffee Mug
+        const my = deskY - 20;
+        rCtx.fillStyle = "#ffffff";
+        rCtx.fillRect(x + 2, my, 20, 20);
+        rCtx.strokeStyle = "#592e42";
+        rCtx.lineWidth = 2;
+        rCtx.strokeRect(x + 2, my, 20, 20);
+        rCtx.strokeRect(x + 22, my + 4, 5, 10);
+        // Animated steam
+        const steamOffset = Math.sin(animTime * 2) * 2;
+        rCtx.fillStyle = "rgba(255,255,255,0.8)";
+        rCtx.fillRect(x + 7 + steamOffset, my - 8, 2, 5);
+        rCtx.fillRect(x + 14 - steamOffset, my - 11, 2, 6);
+      } else if (config.pet === "bunny") {
+        // Tiny Plush Bunny
+        const by = deskY - 22 - bob;
+        rCtx.fillStyle = "#fce7f3";
+        rCtx.fillRect(x + 4, by - 10, 5, 10);
+        rCtx.fillRect(x + 15, by - 10, 5, 10);
+        rCtx.fillRect(x + 2, by, 20, 22 + bob);
+        rCtx.strokeStyle = "#592e42";
+        rCtx.lineWidth = 2;
+        rCtx.strokeRect(x + 2, by, 20, 22 + bob);
+        rCtx.fillStyle = "#592e42";
+        rCtx.fillRect(x + 7, by + 8, 2, 3);
+        rCtx.fillRect(x + 15, by + 8, 2, 3);
+      }
+    }
+
+    function drawSceneVisualizer(W, H) {
+      if (!analyser || !freqData) return;
+      analyser.getByteFrequencyData(freqData);
+      const bars = 20;
+      const barW = config.visualizerMode === "mini" ? 4 : Math.floor((W - 40) / bars);
+      const startX = config.visualizerMode === "mini" ? W - 98 : 20;
+      const baseY = config.visualizerMode === "mini" ? 44 : H - 48;
+
+      for (let i = 0; i < bars; i++) {
+        const val = state.isPlaying ? freqData[i] / 255 : 0.08;
+        const maxH = config.visualizerMode === "mini" ? 22 : 68;
+        const bh = Math.max(3, val * maxH);
+        rCtx.fillStyle = i % 2 === 0 ? config.accent : "#ffffff";
+        rCtx.globalAlpha = 0.7;
+        rCtx.fillRect(startX + i * barW, baseY - bh, barW - 2, bh);
+      }
+      rCtx.globalAlpha = 1;
+    }
+
+    function updateAndDrawParticles() {
+      for (let i = floatingParticles.length - 1; i >= 0; i--) {
+        const p = floatingParticles[i];
+        p.x += p.vx + Math.sin(animTime + i) * 0.25;
+        p.y += p.vy;
+        p.life -= 0.012;
+        if (p.life <= 0) {
+          floatingParticles.splice(i, 1);
+          continue;
+        }
+        rCtx.globalAlpha = Math.max(0, p.life);
+        rCtx.font = "13px Silkscreen, monospace";
+        rCtx.fillStyle = p.kind === 0 ? config.accent : "#ffffff";
+        const glyphs = {
+          notes: ["♪", "♥"],
+          sparkles: ["✦", "★"],
+          petals: ["❀", "✿"],
+          bubbles: ["○", "◌"]
+        };
+        const pair = glyphs[config.particles] || ["♪", "♥"];
+        rCtx.fillText(pair[p.kind], p.x, p.y);
+      }
+      rCtx.globalAlpha = 1;
+    }
+
+    /* ==========================================================================
+       7. CUSTOMIZABLE SEEKBAR & WAVEFORM RENDERING
+       ========================================================================== */
+    function initHeartMeter() {
+      const wrap = document.getElementById("seek-hearts-mode");
+      wrap.innerHTML = "";
+      for (let i = 0; i < 12; i++) {
+        const span = document.createElement("span");
+        span.className = "seek-heart-item";
+        span.textContent = "♥";
+        wrap.appendChild(span);
+      }
+    }
+
+    function updateSeekbarVisuals(pct) {
+      // Star bar
+      document.getElementById("seek-star-fill").style.width = pct + "%";
+      document.getElementById("seek-star-thumb").style.left = pct + "%";
+
+      // Pixel bar
+      document.getElementById("seek-pixel-fill").style.width = pct + "%";
+
+      // Heart meter
+      const hearts = document.querySelectorAll(".seek-heart-item");
+      const litCount = Math.round((pct / 100) * hearts.length);
+      hearts.forEach((h, idx) => h.classList.toggle("filled", idx < litCount));
+
+      // Waveform bar
+      if (config.seekbarStyle === "waveform") {
+        const wc = document.getElementById("waveform-canvas");
+        const wctx = wc.getContext("2d");
+        wc.width = wc.clientWidth || 360;
+        wc.height = 28;
+        wctx.clearRect(0, 0, wc.width, wc.height);
+        const bars = 42;
+        const bw = wc.width / bars;
+        for (let i = 0; i < bars; i++) {
+          const pseudo = 0.25 + 0.65 * Math.abs(Math.sin(i * 0.7 + 1.2));
+          const bh = pseudo * 22;
+          const barPct = (i / bars) * 100;
+          wctx.fillStyle = barPct <= pct ? config.accent : mixWithWhite(config.accent, 0.75);
+          wctx.fillRect(i * bw + 1, (28 - bh) / 2, bw - 2, bh);
+        }
+      }
+    }
+
+    function setupSeekInteractions() {
+      const container = document.getElementById("seek-container");
+      let dragging = false;
+
+      const seekFromEvent = (clientX) => {
+        const active = getActiveDeck();
+        if (!active.audio.duration) return;
+        const rect = container.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+        active.audio.currentTime = ratio * active.audio.duration;
+        updateSeekbarVisuals(ratio * 100);
+      };
+
+      container.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        container.setPointerCapture(e.pointerId);
+        seekFromEvent(e.clientX);
+      });
+      container.addEventListener("pointermove", (e) => {
+        if (dragging) seekFromEvent(e.clientX);
+      });
+      container.addEventListener("pointerup", () => {
+        dragging = false;
+      });
+    }
+
+    /* ==========================================================================
+       8. UI RENDERING (Now Playing, Library, Queue, Playlists, Studio)
+       ========================================================================== */
+    function updateNowPlayingUI(track) {
+      if (!track) return;
+      document.getElementById("track-title").textContent = track.title;
+      document.getElementById("track-artist").textContent = track.artist;
+
+      const thumb = document.getElementById("album-thumb");
+      if (track.artUrl) {
+        thumb.innerHTML = `<img src="${track.artUrl}" alt="cover" />`;
+        const img = new Image();
+        img.onload = () => {
+          state.activeArtImg = img;
+        };
+        img.src = track.artUrl;
+      } else {
+        thumb.innerHTML = `<span class="album-thumb-placeholder">♫</span>`;
+        state.activeArtImg = null;
+      }
+
+      const liked = state.likedIds.has(track.id);
+      const likeBtn = document.getElementById("btn-like");
+      likeBtn.textContent = liked ? "♥" : "♡";
+      likeBtn.classList.toggle("liked", liked);
+
+      updatePlayButtonState();
+      if (config.matchAlbumArt) {
+        applyAllCustomizations();
+      }
+    }
+
+    function updatePlayButtonState() {
+      const playBtn = document.getElementById("btn-play");
+      const status = document.getElementById("status-label");
+      playBtn.textContent = state.isPlaying ? "❚❚" : "▶";
+      status.textContent = state.isPlaying ? "♪ spinning now..." : "♡ paused...";
+    }
+
+    function renderLibrary() {
+      const list = document.getElementById("library-list");
+      const query = document.getElementById("search-input").value.toLowerCase().trim();
+      const filtered = state.tracks.filter(
+        (t) => t.title.toLowerCase().includes(query) || t.artist.toLowerCase().includes(query)
+      );
+
+      if (!filtered.length) {
+        list.innerHTML = `<div style="text-align:center; padding:20px; font-size:11px; color:var(--ink-muted);">No tracks yet! Tap <b>+ Add Songs</b> or drag audio files onto the window ♡</div>`;
+        return;
+      }
+
+      const curId = getCurrentTrack()?.id;
+      list.innerHTML = filtered
+        .map(
+          (t) => `
+        <div class="track-item ${t.id === curId ? "playing" : ""}" data-id="${t.id}">
+          <div class="track-item-info">
+            <div class="track-item-name">${escapeHtml(t.title)}</div>
+            <div class="track-item-sub">${escapeHtml(t.artist)}</div>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button class="ctrl-btn small act-queue" data-id="${t.id}" title="Add to queue">＋</button>
+            <button class="ctrl-btn small act-like" data-id="${t.id}" title="Like">${state.likedIds.has(t.id) ? "♥" : "♡"}</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      list.querySelectorAll(".track-item").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          const id = el.dataset.id;
+          let qIdx = state.queue.indexOf(id);
+          if (qIdx === -1) {
+            state.queue.push(id);
+            qIdx = state.queue.length - 1;
+          }
+          playTrackAtQueueIndex(qIdx, false);
+        });
+      });
+
+      list.querySelectorAll(".act-queue").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.queue.push(btn.dataset.id);
+          renderQueue();
+          showToast("Added to queue ♪");
+        });
+      });
+
+      list.querySelectorAll(".act-like").forEach((btn) => {
+        btn.addEventListener("click", () => toggleLikeTrack(btn.dataset.id));
+      });
+    }
+
+    function renderQueue() {
+      const list = document.getElementById("queue-list");
+      if (!state.queue.length) {
+        list.innerHTML = `<div style="text-align:center; padding:18px; font-size:11px; color:var(--ink-muted);">Queue is empty</div>`;
+        return;
+      }
+      list.innerHTML = state.queue
+        .map((id, idx) => {
+          const t = state.tracks.find((x) => x.id === id);
+          if (!t) return "";
+          return `
+          <div class="track-item ${idx === state.currentIndex ? "playing" : ""}" data-qidx="${idx}">
+            <div class="track-item-info">
+              <div class="track-item-name">${idx + 1}. ${escapeHtml(t.title)}</div>
+              <div class="track-item-sub">${escapeHtml(t.artist)}</div>
+            </div>
+            <button class="ctrl-btn small act-rem-q" data-qidx="${idx}">✕</button>
+          </div>`;
+        })
+        .join("");
+
+      list.querySelectorAll(".track-item").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          playTrackAtQueueIndex(Number(el.dataset.qidx), false);
+        });
+      });
+
+      list.querySelectorAll(".act-rem-q").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.qidx);
+          state.queue.splice(idx, 1);
+          if (idx < state.currentIndex) state.currentIndex--;
+          renderQueue();
+        });
+      });
+    }
+
+    function renderPlaylists() {
+      document.getElementById("liked-count").textContent = `${state.likedIds.size} songs`;
+      const container = document.getElementById("playlists-container");
+      if (!state.playlists.length) {
+        container.innerHTML = `<div style="font-size:10px; color:var(--ink-muted); text-align:center;">No custom playlists yet</div>`;
+        return;
+      }
+      container.innerHTML = state.playlists
+        .map(
+          (pl) => `
+        <div class="track-item">
+          <div class="track-item-info">
+            <div class="track-item-name">♫ ${escapeHtml(pl.name)}</div>
+            <div class="track-item-sub">${pl.trackIds.length} tracks</div>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button class="ctrl-btn small act-add-cur" data-pid="${pl.id}" title="Add current song">＋Cur</button>
+            <button class="ctrl-btn small act-play-pl" data-pid="${pl.id}">▶</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      container.querySelectorAll(".act-add-cur").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cur = getCurrentTrack();
+          if (!cur) return showToast("Play a song first!");
+          const pl = state.playlists.find((p) => p.id === btn.dataset.pid);
+          if (pl && !pl.trackIds.includes(cur.id)) {
+            pl.trackIds.push(cur.id);
+            saveLibraryMeta();
+            renderPlaylists();
+            showToast(`Added to ${pl.name} ♥`);
+          }
+        });
+      });
+
+      container.querySelectorAll(".act-play-pl").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const pl = state.playlists.find((p) => p.id === btn.dataset.pid);
+          if (!pl || !pl.trackIds.length) return showToast("Playlist is empty");
+          state.queue = [...pl.trackIds];
+          playTrackAtQueueIndex(0, false);
+          closeDrawer();
+        });
+      });
+    }
+
+    function toggleLikeTrack(id) {
+      if (!id) return;
+      if (state.likedIds.has(id)) {
+        state.likedIds.delete(id);
+      } else {
+        state.likedIds.add(id);
+      }
+      saveLibraryMeta();
+      const cur = getCurrentTrack();
+      if (cur && cur.id === id) updateNowPlayingUI(cur);
+      renderLibrary();
+      renderPlaylists();
+    }
+
+    /* ==========================================================================
+       9. CUSTOMIZATION STUDIO BUILDER & EVENT BINDINGS
+       ========================================================================== */
+    function buildStudioUI() {
+      // Theme Presets Grid
+      const pGrid = document.getElementById("theme-presets-grid");
+      pGrid.innerHTML = Object.entries(THEME_PRESETS)
+        .map(
+          ([key, p]) => `
+        <button class="preset-chip" data-preset="${key}">
+          <span class="swatch-dot" style="background:${p.accent};"></span>
+          <span>${p.name}</span>
+        </button>`
+        )
+        .join("");
+
+      pGrid.querySelectorAll(".preset-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = THEME_PRESETS[btn.dataset.preset];
+          Object.assign(config, {
+            accent: p.accent,
+            shell: p.shell,
+            card: p.card,
+            wallpaper: p.wallpaper,
+            ink: p.ink,
+            pattern: p.pattern,
+            weather: p.weather,
+            plant: p.plant,
+            garland: p.garland,
+            pet: p.pet,
+            vinyl: p.vinyl,
+            turntable: p.turntable,
+            particles: p.particles,
+            charm: p.charm,
+            corner: p.corner
+          });
+          applyAllCustomizations();
+          showToast(`Applied ${p.name} ✨`);
+        });
+      });
+
+      // Helper to build option chip groups
+      const buildChipGroup = (containerId, configKey, options) => {
+        const wrap = document.getElementById(containerId);
+        wrap.innerHTML = options
+          .map(
+            (opt) => `<button class="opt-chip" data-val="${opt.val}">${opt.label}</button>`
+          )
+          .join("");
+        wrap.querySelectorAll(".opt-chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            config[configKey] = btn.dataset.val;
+            applyAllCustomizations();
+          });
+        });
+      };
+
+      buildChipGroup("pattern-chips", "pattern", [
+        { val: "polka", label: "Polka Dots" },
+        { val: "gingham", label: "Gingham" },
+        { val: "hearts", label: "Pixel Hearts" },
+        { val: "grid", label: "Starry Grid" },
+        { val: "stripes", label: "Stripes" },
+        { val: "solid", label: "Soft Glow" }
+      ]);
+
+      buildChipGroup("weather-chips", "weather", [
+        { val: "night", label: "🌙 Starry Night" },
+        { val: "sunset", label: "🌅 Sunset" },
+        { val: "sunny", label: "☀️ Sunny Day" },
+        { val: "rainy", label: "🌧️ Rainy" }
+      ]);
+
+      buildChipGroup("plant-chips", "plant", [
+        { val: "tulips", label: "🌷 Tulips" },
+        { val: "sunflowers", label: "🌻 Sunflowers" },
+        { val: "cactus", label: "🌵 Cactus" },
+        { val: "sakura", label: "🌸 Sakura" },
+        { val: "none", label: "None" }
+      ]);
+
+      buildChipGroup("garland-chips", "garland", [
+        { val: "hearts", label: "♥ Hearts" },
+        { val: "stars", label: "★ Stars" },
+        { val: "lights", label: "✨ Fairy Lights" },
+        { val: "none", label: "None" }
+      ]);
+
+      buildChipGroup("pet-chips", "pet", [
+        { val: "cat", label: "🐱 Sleepy Cat" },
+        { val: "mug", label: "🍵 Matcha Mug" },
+        { val: "bunny", label: "🐰 Plush Bunny" },
+        { val: "none", label: "None" }
+      ]);
+
+      buildChipGroup("vinyl-chips", "vinyl", [
+        { val: "sakura", label: "Sakura Pink" },
+        { val: "black", label: "Classic Black" },
+        { val: "mint", label: "Mint" },
+        { val: "lavender", label: "Lavender" },
+        { val: "picture", label: "💿 Picture Disc" }
+      ]);
+
+      buildChipGroup("turntable-chips", "turntable", [
+        { val: "cream", label: "Cream" },
+        { val: "oak", label: "Warm Oak" },
+        { val: "pink", label: "Pastel Pink" },
+        { val: "silver", label: "Retro Silver" }
+      ]);
+
+      buildChipGroup("particle-chips", "particles", [
+        { val: "notes", label: "♪ ♥ Notes" },
+        { val: "sparkles", label: "✦ ★ Sparkles" },
+        { val: "petals", label: "❀ Petals" },
+        { val: "bubbles", label: "○ Bubbles" },
+        { val: "off", label: "Off" }
+      ]);
+
+      buildChipGroup("charm-chips", "charm", [
+        { val: "bow", label: "🎀 Bow" },
+        { val: "crown", label: "👑 Crown" },
+        { val: "catears", label: "🐱 Cat Ears" },
+        { val: "strawberry", label: "🍓 Berry" },
+        { val: "halo", label: "😇 Halo" },
+        { val: "none", label: "None" }
+      ]);
+
+      buildChipGroup("corner-chips", "corner", [
+        { val: "hearts", label: "♥ Hearts" },
+        { val: "sparkles", label: "✦ Sparkles" },
+        { val: "cherries", label: "🍒 Cherries" },
+        { val: "paws", label: "🐾 Paws" },
+        { val: "none", label: "None" }
+      ]);
+
+      buildChipGroup("font-chips", "font", [
+        { val: "'Silkscreen', monospace", label: "Silkscreen" },
+        { val: "'Press Start 2P', monospace", label: "8-Bit Arcade" },
+        { val: "'VT323', monospace", label: "Retro Terminal" }
+      ]);
+
+      buildChipGroup("border-chips", "borderStyle", [
+        { val: "shadow", label: "Crisp Pixel Shadow" },
+        { val: "glow", label: "Soft Dreamy Glow" }
+      ]);
+
+      buildChipGroup("seekbar-chips", "seekbarStyle", [
+        { val: "star", label: "★ Star Bar" },
+        { val: "waveform", label: "〰 Waveform" },
+        { val: "hearts", label: "♥♥ Heart Meter" },
+        { val: "pixel", label: "▮▮ Pixel Bar" }
+      ]);
+
+      buildChipGroup("viz-chips", "visualizerMode", [
+        { val: "bars", label: "Room Equalizer" },
+        { val: "mini", label: "Mini Corner" },
+        { val: "off", label: "Off" }
+      ]);
+
+      // Direct Color Pickers
+      const bindColor = (id, key) => {
+        const el = document.getElementById(id);
+        el.addEventListener("input", () => {
+          config[key] = el.value;
+          if (key === "accent") config.matchAlbumArt = false;
+          applyAllCustomizations();
+        });
+      };
+      bindColor("col-accent", "accent");
+      bindColor("col-shell", "shell");
+      bindColor("col-card", "card");
+      bindColor("col-wallpaper", "wallpaper");
+      bindColor("col-ink", "ink");
+
+      document.getElementById("chk-match-art").addEventListener("change", (e) => {
+        config.matchAlbumArt = e.target.checked;
+        applyAllCustomizations();
+      });
+
+      document.getElementById("rng-pattern-opacity").addEventListener("input", (e) => {
+        config.patternOpacity = parseFloat(e.target.value);
+        applyAllCustomizations();
+      });
+
+      document.getElementById("inp-window-title").addEventListener("input", (e) => {
+        config.windowTitle = e.target.value;
+        applyAllCustomizations();
+      });
+
+      // Randomize & Reset
+      document.getElementById("btn-randomize-theme").addEventListener("click", () => {
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const presetKeys = Object.keys(THEME_PRESETS);
+        const base = THEME_PRESETS[pick(presetKeys)];
+        Object.assign(config, {
+          accent: base.accent,
+          shell: base.shell,
+          card: base.card,
+          wallpaper: base.wallpaper,
+          ink: base.ink,
+          pattern: pick(["polka", "gingham", "hearts", "grid", "stripes"]),
+          weather: pick(["night", "sunset", "sunny", "rainy"]),
+          plant: pick(["tulips", "sunflowers", "cactus", "sakura"]),
+          garland: pick(["hearts", "stars", "lights"]),
+          pet: pick(["cat", "mug", "bunny"]),
+          vinyl: pick(["sakura", "black", "mint", "lavender", "picture"]),
+          turntable: pick(["cream", "oak", "pink", "silver"]),
+          particles: pick(["notes", "sparkles", "petals", "bubbles"]),
+          charm: pick(["bow", "crown", "catears", "strawberry", "halo"]),
+          corner: pick(["hearts", "sparkles", "cherries", "paws"]),
+          seekbarStyle: pick(["star", "waveform", "hearts", "pixel"])
+        });
+        applyAllCustomizations();
+        showToast("✨ Randomized your room aesthetic!");
+      });
+
+      document.getElementById("btn-reset-theme").addEventListener("click", () => {
+        config = { ...DEFAULT_CONFIG };
+        applyAllCustomizations();
+        showToast("Reset to default Cupid Pink ♡");
+      });
+
+      // JSON Export / Import
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        const box = document.getElementById("theme-json-box");
+        box.value = JSON.stringify(config);
+        box.select();
+        document.execCommand("copy");
+        showToast("📋 Theme JSON copied to clipboard!");
+      });
+
+      document.getElementById("btn-import-json").addEventListener("click", () => {
+        try {
+          const parsed = JSON.parse(document.getElementById("theme-json-box").value.trim());
+          config = { ...DEFAULT_CONFIG, ...parsed };
+          applyAllCustomizations();
+          showToast("✨ Loaded custom theme JSON!");
+        } catch (e) {
+          showToast("Invalid theme JSON code");
+        }
+      });
+    }
+
+    function syncStudioControls() {
+      document.getElementById("col-accent").value = config.accent;
+      document.getElementById("col-shell").value = config.shell;
+      document.getElementById("col-card").value = config.card;
+      document.getElementById("col-wallpaper").value = config.wallpaper;
+      document.getElementById("col-ink").value = config.ink;
+      document.getElementById("chk-match-art").checked = config.matchAlbumArt;
+      document.getElementById("rng-pattern-opacity").value = config.patternOpacity;
+      document.getElementById("inp-window-title").value = config.windowTitle;
+
+      const syncGroup = (id, val) => {
+        document.querySelectorAll(`#${id} .opt-chip`).forEach((btn) => {
+          btn.classList.toggle("selected", btn.dataset.val === String(val));
+        });
+      };
+
+      syncGroup("pattern-chips", config.pattern);
+      syncGroup("weather-chips", config.weather);
+      syncGroup("plant-chips", config.plant);
+      syncGroup("garland-chips", config.garland);
+      syncGroup("pet-chips", config.pet);
+      syncGroup("vinyl-chips", config.vinyl);
+      syncGroup("turntable-chips", config.turntable);
+      syncGroup("particle-chips", config.particles);
+      syncGroup("charm-chips", config.charm);
+      syncGroup("corner-chips", config.corner);
+      syncGroup("font-chips", config.font);
+      syncGroup("border-chips", config.borderStyle);
+      syncGroup("seekbar-chips", config.seekbarStyle);
+      syncGroup("viz-chips", config.visualizerMode);
+    }
+
+    /* ==========================================================================
+       10. SLEEP TIMER, DRAWER NAVIGATION & KEYBOARD SHORTCUTS
+       ========================================================================== */
+    function setSleepTimer(mode) {
+      clearTimeout(state.sleepTimerId);
+      state.sleepEndTime = null;
+      state.sleepEndOfSong = false;
+
+      const badge = document.getElementById("sleep-badge");
+      const statusTxt = document.getElementById("sleep-status-text");
+
+      if (mode === "0") {
+        badge.style.display = "none";
+        statusTxt.textContent = "Timer inactive";
+      } else if (mode === "end") {
+        state.sleepEndOfSong = true;
+        badge.style.display = "inline";
+        badge.textContent = "☾ end of song";
+        statusTxt.textContent = "Will stop after current song";
+        showToast("☾ Sleep timer: end of current song");
+      } else {
+        const mins = Number(mode);
+        state.sleepEndTime = Date.now() + mins * 60 * 1000;
+        badge.style.display = "inline";
+        badge.textContent = `☾ ${mins}m`;
+        statusTxt.textContent = `Fading out in ${mins} minutes`;
+        showToast(`☾ Sleep timer set for ${mins} min`);
+      }
+
+      document.querySelectorAll("#sleep-chips .opt-chip").forEach((b) => {
+        b.classList.toggle("selected", b.dataset.sleep === String(mode));
+      });
+    }
+
+    function cancelSleepTimer() {
+      setSleepTimer("0");
+    }
+
+    function openDrawer(tabName) {
+      document.getElementById("drawer-overlay").classList.add("open");
+      if (tabName) switchDrawerTab(tabName);
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawer-overlay").classList.remove("open");
+    }
+
+    function switchDrawerTab(tabName) {
+      document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".tab-pane").forEach((p) => {
+        p.classList.toggle("active", p.id === "pane-" + tabName);
+      });
+    }
+
+    function formatTime(secs) {
+      if (!secs || isNaN(secs)) return "0:00";
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => t.classList.remove("show"), 2400);
+    }
+
+    /* ==========================================================================
+       11. WIRE UP EVENT LISTENERS ON LOAD
+       ========================================================================== */
+    window.addEventListener("DOMContentLoaded", () => {
+      loadSavedState();
+      initHeartMeter();
+      buildStudioUI();
+      applyAllCustomizations();
+      renderLibrary();
+      renderQueue();
+      renderPlaylists();
+      setupSeekInteractions();
+
+      // Canvas Room Loop
+      resizeRoomCanvas();
+      window.addEventListener("resize", resizeRoomCanvas);
+      requestAnimationFrame(drawRoomScene);
+
+      // File Import & Drag-and-Drop
+      const fileInput = document.getElementById("file-input");
+      fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
+      document.getElementById("btn-add-music-pill").addEventListener("click", () => fileInput.click());
+      document.getElementById("btn-import-files").addEventListener("click", () => fileInput.click());
+
+      const win = document.getElementById("player-window");
+      win.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        win.classList.add("drag-over");
+      });
+      win.addEventListener("dragleave", () => win.classList.remove("drag-over"));
+      win.addEventListener("drop", (e) => {
+        e.preventDefault();
+        win.classList.remove("drag-over");
+        if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+      });
+
+      // Clicking Canvas Turntable Toggles Play/Pause
+      roomCanvas.addEventListener("click", togglePlayPause);
+
+      // Quick Room Mood Cycle Pill
+      document.getElementById("btn-scene-cycle").addEventListener("click", () => {
+        const weathers = ["night", "sunset", "sunny", "rainy"];
+        const nextW = weathers[(weathers.indexOf(config.weather) + 1) % weathers.length];
+        config.weather = nextW;
+        applyAllCustomizations();
+        showToast(`Window mood: ${nextW} ✨`);
+      });
+
+      // Titlebar Buttons
+      document.getElementById("btn-quick-customize").addEventListener("click", () => {
+        const drawer = document.getElementById("drawer-overlay");
+        if (drawer.classList.contains("open") && document.getElementById("pane-studio").classList.contains("active")) {
+          closeDrawer();
+        } else {
+          openDrawer("studio");
+        }
+      });
+
+      document.getElementById("btn-open-studio").addEventListener("click", () => openDrawer("studio"));
+
+      document.getElementById("btn-drawer-toggle").addEventListener("click", () => {
+        const drawer = document.getElementById("drawer-overlay");
+        drawer.classList.contains("open") ? closeDrawer() : openDrawer("library");
+      });
+
+      document.getElementById("btn-close-drawer").addEventListener("click", closeDrawer);
+
+      document.getElementById("btn-compact").addEventListener("click", () => {
+        win.classList.toggle("compact-mode");
+      });
+
+      document.getElementById("btn-fullscreen").addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Drawer Tabs
+      document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchDrawerTab(btn.dataset.tab));
+      });
+
+      // Transport Controls
+      document.getElementById("btn-play").addEventListener("click", togglePlayPause);
+      document.getElementById("btn-next").addEventListener("click", () => playNext(false));
+      document.getElementById("btn-prev").addEventListener("click", playPrev);
+
+      document.getElementById("btn-like").addEventListener("click", () => {
+        const cur = getCurrentTrack();
+        if (cur) toggleLikeTrack(cur.id);
+      });
+
+      // Shuffle & Repeat
+      const btnShuffle = document.getElementById("btn-shuffle");
+      btnShuffle.classList.toggle("toggled", config.shuffle);
+      btnShuffle.addEventListener("click", () => {
+        config.shuffle = !config.shuffle;
+        btnShuffle.classList.toggle("toggled", config.shuffle);
+        saveConfig();
+        showToast(config.shuffle ? "Shuffle ON ⇄" : "Shuffle OFF");
+      });
+
+      const btnRepeat = document.getElementById("btn-repeat");
+      const updateRepeatBtn = () => {
+        btnRepeat.classList.toggle("toggled", config.repeat !== "off");
+        btnRepeat.textContent = config.repeat === "one" ? "↻1" : "↻";
+      };
+      updateRepeatBtn();
+      btnRepeat.addEventListener("click", () => {
+        const modes = ["all", "one", "off"];
+        config.repeat = modes[(modes.indexOf(config.repeat) + 1) % modes.length];
+        updateRepeatBtn();
+        saveConfig();
+        showToast(`Repeat: ${config.repeat.toUpperCase()}`);
+      });
+
+      // Volume
+      const volSlider = document.getElementById("volume-slider");
+      volSlider.value = config.volume;
+      volSlider.addEventListener("input", () => {
+        config.volume = parseFloat(volSlider.value);
+        if (audioCtx) {
+          getActiveDeck().gain.gain.setValueAtTime(config.volume, audioCtx.currentTime);
+        }
+        saveConfig();
+      });
+
+      document.getElementById("btn-mute").addEventListener("click", () => {
+        if (config.volume > 0) {
+          volSlider.dataset.prev = config.volume;
+          volSlider.value = 0;
+        } else {
+          volSlider.value = volSlider.dataset.prev || 0.85;
+        }
+        volSlider.dispatchEvent(new Event("input"));
+      });
+
+      // Library & Queue Actions
+      document.getElementById("search-input").addEventListener("input", renderLibrary);
+
+      document.getElementById("btn-play-all").addEventListener("click", () => {
+        if (!state.tracks.length) return;
+        state.queue = state.tracks.map((t) => t.id);
+        playTrackAtQueueIndex(0, false);
+        closeDrawer();
+      });
+
+      document.getElementById("btn-shuffle-all").addEventListener("click", () => {
+        if (!state.tracks.length) return;
+        state.queue = state.tracks.map((t) => t.id).sort(() => Math.random() - 0.5);
+        playTrackAtQueueIndex(0, false);
+        closeDrawer();
+      });
+
+      document.getElementById("btn-clear-queue").addEventListener("click", () => {
+        state.queue = [];
+        state.currentIndex = -1;
+        renderQueue();
+      });
+
+      document.getElementById("btn-play-liked").addEventListener("click", () => {
+        const likedArr = [...state.likedIds].filter((id) => state.tracks.some((t) => t.id === id));
+        if (!likedArr.length) return showToast("No liked tracks loaded!");
+        state.queue = likedArr;
+        playTrackAtQueueIndex(0, false);
+        closeDrawer();
+      });
+
+      document.getElementById("btn-create-playlist").addEventListener("click", () => {
+        const inp = document.getElementById("new-playlist-name");
+        const name = inp.value.trim();
+        if (!name) return;
+        state.playlists.push({ id: "pl_" + Date.now(), name, trackIds: [] });
+        inp.value = "";
+        saveLibraryMeta();
+        renderPlaylists();
+      });
+
+      // Audio Settings (Crossfade, Speed, Sleep)
+      const rngCrossfade = document.getElementById("rng-crossfade");
+      const lblCrossfade = document.getElementById("lbl-crossfade");
+      rngCrossfade.value = config.crossfade;
+      lblCrossfade.textContent = `${config.crossfade}s`;
+      rngCrossfade.addEventListener("input", () => {
+        config.crossfade = Number(rngCrossfade.value);
+        lblCrossfade.textContent = `${config.crossfade}s`;
+        saveConfig();
+      });
+
+      document.getElementById("btn-preview-crossfade").addEventListener("click", () => {
+        const active = getActiveDeck();
+        if (!active.audio.duration || state.queue.length < 2) {
+          return showToast("Load at least 2 songs and play one first!");
+        }
+        const cf = Math.max(2, Number(config.crossfade));
+        active.audio.currentTime = Math.max(0, active.audio.duration - cf - 0.5);
+        closeDrawer();
+        showToast("🎧 Jumping to transition...");
+      });
+
+      document.querySelectorAll("#speed-chips .opt-chip").forEach((btn) => {
+        btn.classList.toggle("selected", Number(btn.dataset.speed) === config.speed);
+        btn.addEventListener("click", () => {
+          config.speed = Number(btn.dataset.speed);
+          decks.forEach((d) => (d.audio.playbackRate = config.speed));
+          document.querySelectorAll("#speed-chips .opt-chip").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          saveConfig();
+        });
+      });
+
+      document.querySelectorAll("#sleep-chips .opt-chip").forEach((btn) => {
+        btn.addEventListener("click", () => setSleepTimer(btn.dataset.sleep));
+      });
+
+      document.getElementById("btn-sleep-quick").addEventListener("click", () => openDrawer("audio"));
+
+      // Keyboard Shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePlayPause();
+        } else if (e.key.toLowerCase() === "n") {
+          playNext(false);
+        } else if (e.key.toLowerCase() === "p") {
+          playPrev();
+        } else if (e.key.toLowerCase() === "s") {
+          btnShuffle.click();
+        } else if (e.key.toLowerCase() === "r") {
+          btnRepeat.click();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
